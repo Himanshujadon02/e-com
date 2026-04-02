@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Manage Orders — ShopEase Admin</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span> <span style="font-size:0.7rem;background:var(--accent);padding:2px 8px;border-radius:4px;font-family:'DM Sans',sans-serif;">ADMIN</span></a>
+  <div class="nav-links">
+    <a href="/" style="color:rgba(255,255,255,0.7);text-decoration:none;">← View Store</a>
+    <a href="#" onclick="logout()" style="color:rgba(255,255,255,0.7);text-decoration:none;">Logout</a>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <div class="admin-sidebar">
+    <div class="sidebar-title">Admin Panel</div>
+    <a href="/admin/dashboard.html">📊 Dashboard</a>
+    <a href="/admin/products.html">📦 Products</a>
+    <a href="/admin/orders.html" class="active">🧾 Orders</a>
+    <a href="/admin/users.html">👥 Users</a>
+  </div>
+
+  <div class="admin-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:2rem;">All Orders</h1>
+    <div class="table-card">
+      <div id="ordersTable"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/auth.js"></script>
+<script>
+  requireAdmin();
+
+  async function loadOrders() {
+    const res = await fetch('/api/orders', { headers: authHeaders() });
+    const orders = await res.json();
+    const container = document.getElementById('ordersTable');
+
+    if (!orders.length) {
+      container.innerHTML = '<p style="color:var(--gray);padding:1rem;">No orders yet.</p>';
+      return;
+    }
+
+    container.innerHTML = `<table>
+      <thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th><th>Update</th></tr></thead>
+      <tbody>
+        ${orders.map(o => `
+          <tr>
+            <td style="font-size:0.85rem;">#${o._id.slice(-8).toUpperCase()}</td>
+            <td>
+              <strong>${o.user?.name || 'N/A'}</strong><br/>
+              <span style="font-size:0.75rem;color:var(--gray);">${o.user?.email || ''}</span>
+            </td>
+            <td>${o.items.length} item(s)</td>
+            <td><strong>₹${o.totalAmount.toLocaleString()}</strong></td>
+            <td><span style="color:${o.paymentStatus === 'paid' ? 'var(--success)' : 'var(--accent)'};">${o.paymentStatus.toUpperCase()}</span></td>
+            <td><span class="status-badge status-${o.orderStatus}">${o.orderStatus.toUpperCase()}</span></td>
+            <td style="font-size:0.85rem;">${new Date(o.createdAt).toLocaleDateString('en-IN')}</td>
+            <td>
+              <select onchange="updateStatus('${o._id}', this.value)" style="padding:0.3rem 0.5rem;border:1px solid var(--border);border-radius:6px;font-size:0.85rem;cursor:pointer;">
+                <option value="">Update...</option>
+                <option value="processing">Processing</option>
+                <option value="confirmed">Confirmed</option>
+                <option value="shipped">Shipped</option>
+                <option value="delivered">Delivered</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+  }
+
+  async function updateStatus(id, status) {
+    if (!status) return;
+    const res = await fetch(`/api/orders/${id}`, {
+      method: 'PUT', headers: authHeaders(),
+      body: JSON.stringify({ orderStatus: status })
+    });
+    if (res.ok) { showToast('Order status updated!', 'success'); loadOrders(); }
+    else showToast('Failed to update.', 'error');
+  }
+
+  loadOrders();
+</script>
+</body>
+</html>

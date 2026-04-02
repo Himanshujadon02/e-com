@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ShopEase — Premium Shopping</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span></a>
+  <div class="nav-links">
+    <a href="/" class="hide-mobile">Home</a>
+    <a href="/orders.html" id="nav-orders" class="hide-mobile" style="display:none">My Orders</a>
+    <a href="/login.html" id="nav-login">Login</a>
+    <a href="#" id="nav-logout" style="display:none" onclick="logout()">Logout</a>
+    <a href="/admin/dashboard.html" id="nav-admin" style="display:none">Admin</a>
+    <div class="nav-cart" onclick="toggleCart()">
+      🛒 <span class="cart-count" id="cartCount">0</span>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <h1>Discover <span>Amazing</span> Products</h1>
+  <p>Shop the latest trends with fast delivery across India</p>
+  <div class="hero-btns">
+    <a href="#products" class="btn btn-primary btn-lg">Shop Now</a>
+    <a href="#products" class="btn btn-outline btn-lg">View Deals</a>
+  </div>
+</div>
+
+<!-- PRODUCTS -->
+<div class="section" id="products">
+  <h2 class="section-title">Our Products</h2>
+  <p class="section-sub">Discover our curated collection</p>
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search products..." oninput="debounceSearch()" />
+    <select id="categoryFilter" onchange="loadProducts()">
+      <option value="all">All Categories</option>
+    </select>
+  </div>
+  <div class="products-grid" id="productsGrid">
+    <div class="loading"><div class="spinner"></div></div>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- CART SIDEBAR -->
+<div class="cart-overlay" id="cartOverlay" onclick="closeCartOutside(event)">
+  <div class="cart-sidebar">
+    <div class="cart-header">
+      <h2>🛒 Your Cart</h2>
+      <button class="close-btn" onclick="toggleCart()">✕</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Total</span>
+        <span id="cartTotal">₹0</span>
+      </div>
+      <a href="/checkout.html" class="btn btn-primary btn-lg" style="width:100%;justify-content:center" onclick="toggleCart()">
+        Proceed to Checkout →
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/products.js"></script>
+<script>
+  initNav();
+  loadCategories();
+  loadProducts();
+  renderCart();
+
+  let searchTimeout;
+  function debounceSearch() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(loadProducts, 400);
+  }
+
+  function initNav() {
+  const token = localStorage.getItem('token');
+  const user = JSON.parse(localStorage.getItem('user'));
+
+  if (token && user) {
+    document.getElementById('nav-login').style.display = 'none';
+    document.getElementById('nav-logout').style.display = 'inline-block';
+    document.getElementById('nav-orders').style.display = 'inline-block';
+
+    if (user.role === 'admin') {
+      document.getElementById('nav-admin').style.display = 'inline-block';
+    }
+  } else {
+    document.getElementById('nav-login').style.display = 'inline-block';
+    document.getElementById('nav-logout').style.display = 'none';
+    document.getElementById('nav-orders').style.display = 'none';
+    document.getElementById('nav-admin').style.display = 'none';
+  }
+}
+</script>
+</body>
+</html>

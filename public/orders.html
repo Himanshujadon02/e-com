@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Orders — ShopEase</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span></a>
+  <div class="nav-links">
+    <a href="/" class="btn btn-outline">← Back to Shop</a>
+    <a href="#" onclick="logout()" style="color:rgba(255,255,255,0.8);text-decoration:none;">Logout</a>
+  </div>
+</nav>
+
+<div class="orders-container">
+  <h1 style="font-family:'Playfair Display',serif;margin-bottom:0.5rem;">My Orders</h1>
+  <p style="color:var(--gray);margin-bottom:2rem;">Track and manage your orders</p>
+  <div id="ordersContainer">
+    <div class="loading"><div class="spinner"></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/js/auth.js"></script>
+<script>
+  requireAuth();
+
+  async function loadOrders() {
+    const res = await fetch('/api/orders/my', {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+    });
+    const orders = await res.json();
+    const container = document.getElementById('ordersContainer');
+
+    if (!orders.length) {
+      container.innerHTML = `<div class="empty-state">
+        <div style="font-size:4rem;margin-bottom:1rem;">📦</div>
+        <h3>No orders yet</h3>
+        <p>Start shopping to see your orders here</p>
+        <a href="/" class="btn btn-primary btn-lg" style="margin-top:1.5rem;">Shop Now</a>
+      </div>`;
+      return;
+    }
+
+    container.innerHTML = orders.map(order => `
+      <div class="order-card">
+        <div class="order-header">
+          <div>
+            <div class="order-id">Order #${order._id.slice(-8).toUpperCase()}</div>
+            <div style="font-size:0.8rem;color:var(--gray);margin-top:0.2rem;">${new Date(order.createdAt).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' })}</div>
+          </div>
+          <span class="status-badge status-${order.orderStatus}">${order.orderStatus.toUpperCase()}</span>
+        </div>
+        <div class="order-items-mini">
+          ${order.items.map(item => `<img src="${item.image}" alt="${item.name}" class="order-item-thumb" title="${item.name}" onerror="this.src='https://via.placeholder.com/50?text=P'"/>`).join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:0.85rem;color:var(--gray);">${order.items.length} item(s)</div>
+            <div style="font-weight:700;font-size:1.1rem;">₹${order.totalAmount.toLocaleString()}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.85rem;color:var(--gray);">Payment: <span style="color:${order.paymentStatus === 'paid' ? 'var(--success)' : 'var(--accent)'};">${order.paymentStatus.toUpperCase()}</span></div>
+            <div style="font-size:0.8rem;color:var(--gray);margin-top:0.2rem;">${order.shippingAddress.city}, ${order.shippingAddress.state}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  loadOrders();
+</script>
+</body>
+</html>

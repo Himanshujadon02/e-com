@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Manage Users — ShopEase Admin</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span> <span style="font-size:0.7rem;background:var(--accent);padding:2px 8px;border-radius:4px;font-family:'DM Sans',sans-serif;">ADMIN</span></a>
+  <div class="nav-links">
+    <a href="/" style="color:rgba(255,255,255,0.7);text-decoration:none;">← View Store</a>
+    <a href="#" onclick="logout()" style="color:rgba(255,255,255,0.7);text-decoration:none;">Logout</a>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <div class="admin-sidebar">
+    <div class="sidebar-title">Admin Panel</div>
+    <a href="/admin/dashboard.html">📊 Dashboard</a>
+    <a href="/admin/products.html">📦 Products</a>
+    <a href="/admin/orders.html">🧾 Orders</a>
+    <a href="/admin/users.html" class="active">👥 Users</a>
+  </div>
+
+  <div class="admin-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:2rem;">All Users</h1>
+    <div class="table-card">
+      <div id="usersTable"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/js/auth.js"></script>
+<script>
+  requireAdmin();
+
+  async function loadUsers() {
+    const res = await fetch('/api/admin/users', { headers: authHeaders() });
+    const users = await res.json();
+    const container = document.getElementById('usersTable');
+
+    if (!users.length) {
+      container.innerHTML = '<p style="color:var(--gray);padding:1rem;">No users yet.</p>';
+      return;
+    }
+
+    container.innerHTML = `<table>
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>City</th><th>Joined</th></tr></thead>
+      <tbody>
+        ${users.map(u => `
+          <tr>
+            <td><strong>${u.name}</strong></td>
+            <td>${u.email}</td>
+            <td><span style="background:${u.role === 'admin' ? '#fee2e2' : 'var(--light)'};color:${u.role === 'admin' ? 'var(--accent)' : 'var(--primary)'};padding:2px 10px;border-radius:20px;font-size:0.8rem;font-weight:600;">${u.role.toUpperCase()}</span></td>
+            <td>${u.address?.city || '—'}</td>
+            <td>${new Date(u.createdAt).toLocaleDateString('en-IN')}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+  }
+
+  loadUsers();
+</script>
+</body>
+</html>

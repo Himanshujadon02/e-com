@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Checkout — ShopEase</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span></a>
+  <div class="nav-links">
+    <a href="/" class="btn btn-outline">← Continue Shopping</a>
+  </div>
+</nav>
+
+<div style="max-width:1100px;margin:2rem auto;padding:0 2rem;">
+  <h1 style="font-family:'Playfair Display',serif;margin-bottom:2rem;">Checkout</h1>
+  <div class="checkout-container" style="max-width:100%;margin:0;">
+    <!-- LEFT: FORM -->
+    <div>
+      <div class="checkout-card">
+        <h2>Shipping Address</h2>
+        <form id="checkoutForm">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="shipName" required placeholder="Recipient name"/>
+          </div>
+          <div class="form-group">
+            <label>Phone Number</label>
+            <input type="tel" id="shipPhone" required placeholder="10-digit mobile number"/>
+          </div>
+          <div class="form-group">
+            <label>Street Address</label>
+            <input type="text" id="shipStreet" required placeholder="House no, Street, Area"/>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>City</label>
+              <input type="text" id="shipCity" required placeholder="City"/>
+            </div>
+            <div class="form-group">
+              <label>State</label>
+              <input type="text" id="shipState" required placeholder="State"/>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Pincode</label>
+            <input type="text" id="shipPincode" required placeholder="6-digit pincode"/>
+          </div>
+        </form>
+      </div>
+
+      <div class="checkout-card">
+        <h2>Payment Method</h2>
+        <div style="display:flex;flex-direction:column;gap:0.8rem;">
+          <label style="display:flex;align-items:center;gap:0.8rem;padding:1rem;border:2px solid var(--accent);border-radius:10px;cursor:pointer;">
+            <input type="radio" name="payment" value="razorpay" checked/> 💳 Pay Online (Razorpay)
+          </label>
+          <label style="display:flex;align-items:center;gap:0.8rem;padding:1rem;border:1px solid var(--border);border-radius:10px;cursor:pointer;">
+            <input type="radio" name="payment" value="cod"/> 💵 Cash on Delivery
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: ORDER SUMMARY -->
+    <div>
+      <div class="checkout-card" style="position:sticky;top:80px;">
+        <h2>Order Summary</h2>
+        <div id="orderSummaryItems"></div>
+        <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+          <div class="order-summary-item"><span>Subtotal</span><span id="subtotal">₹0</span></div>
+          <div class="order-summary-item"><span>Shipping</span><span style="color:var(--success)">FREE</span></div>
+          <div class="order-total"><span>Total</span><span id="totalAmount">₹0</span></div>
+        </div>
+        <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center;margin-top:1.2rem;" onclick="placeOrder()" id="placeOrderBtn">
+          Place Order →
+        </button>
+        <p style="font-size:0.8rem;color:var(--gray);text-align:center;margin-top:0.8rem;">🔒 Secure & Encrypted Checkout</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/auth.js"></script>
+<script src="/js/cart.js"></script>
+<script>
+  requireAuth();
+
+  const cart = getCart();
+  if (cart.length === 0) window.location.href = '/';
+
+  // Pre-fill address from profile
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  if (user.address) {
+    document.getElementById('shipName').value = user.name || '';
+    document.getElementById('shipPhone').value = user.address.phone || '';
+    document.getElementById('shipStreet').value = user.address.street || '';
+    document.getElementById('shipCity').value = user.address.city || '';
+    document.getElementById('shipState').value = user.address.state || '';
+    document.getElementById('shipPincode').value = user.address.pincode || '';
+  } else {
+    document.getElementById('shipName').value = user.name || '';
+  }
+
+  function renderSummary() {
+    const items = getCart();
+    const container = document.getElementById('orderSummaryItems');
+    let total = 0;
+    container.innerHTML = items.map(item => {
+      total += item.price * item.quantity;
+      return `<div class="order-summary-item">
+        <span>${item.name} × ${item.quantity}</span>
+        <span>₹${(item.price * item.quantity).toLocaleString()}</span>
+      </div>`;
+    }).join('');
+    document.getElementById('subtotal').textContent = `₹${total.toLocaleString()}`;
+    document.getElementById('totalAmount').textContent = `₹${total.toLocaleString()}`;
+    return total;
+  }
+
+  renderSummary();
+
+  async function placeOrder() {
+    const form = document.getElementById('checkoutForm');
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+
+    const btn = document.getElementById('placeOrderBtn');
+    btn.disabled = true; btn.textContent = 'Processing...';
+
+    const shippingAddress = {
+      name: document.getElementById('shipName').value,
+      phone: document.getElementById('shipPhone').value,
+      street: document.getElementById('shipStreet').value,
+      city: document.getElementById('shipCity').value,
+      state: document.getElementById('shipState').value,
+      pincode: document.getElementById('shipPincode').value
+    };
+
+    const cart = getCart();
+    const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+    const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
+
+    if (paymentMethod === 'cod') {
+      await createOrder(shippingAddress, cart, total, null);
+    } else {
+      // Razorpay integration
+      const options = {
+        key: 'rzp_test_8UWaB2JAY5Il29', // Replace with your key
+        amount: total * 100,
+        currency: 'INR',
+        name: 'ShopEase',
+        description: 'Order Payment',
+        handler: async (response) => {
+          await createOrder(shippingAddress, cart, total, response.razorpay_payment_id);
+        },
+        prefill: { name: shippingAddress.name, contact: shippingAddress.phone },
+        theme: { color: '#e94560' }
+      };
+      const rzp = new Razorpay(options);
+      rzp.open();
+      btn.disabled = false; btn.textContent = 'Place Order →';
+    }
+  }
+
+  async function createOrder(shippingAddress, cart, total, paymentId) {
+    const btn = document.getElementById('placeOrderBtn');
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ items: cart.map(i => ({ product: i._id, name: i.name, image: i.image, price: i.price, quantity: i.quantity })), shippingAddress, totalAmount: total, paymentId })
+      });
+      if (res.ok) {
+        clearCart();
+        showToast('Order placed successfully! 🎉', 'success');
+        setTimeout(() => window.location.href = '/orders.html', 1500);
+      } else {
+        showToast('Failed to place order. Try again.', 'error');
+        btn.disabled = false; btn.textContent = 'Place Order →';
+      }
+    } catch (err) {
+      showToast('Something went wrong.', 'error');
+      btn.disabled = false; btn.textContent = 'Place Order →';
+    }
+  }
+</script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</body>
+</html>

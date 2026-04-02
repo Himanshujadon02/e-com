@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard — ShopEase</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span> <span style="font-size:0.7rem;background:var(--accent);padding:2px 8px;border-radius:4px;font-family:'DM Sans',sans-serif;">ADMIN</span></a>
+  <div class="nav-links">
+    <a href="/" style="color:rgba(255,255,255,0.7);text-decoration:none;">← View Store</a>
+    <a href="#" onclick="logout()" style="color:rgba(255,255,255,0.7);text-decoration:none;">Logout</a>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <div class="admin-sidebar">
+    <div class="sidebar-title">Admin Panel</div>
+    <a href="/admin/dashboard.html" class="active">📊 Dashboard</a>
+    <a href="/admin/products.html">📦 Products</a>
+    <a href="/admin/orders.html">🧾 Orders</a>
+    <a href="/admin/users.html">👥 Users</a>
+  </div>
+
+  <div class="admin-content">
+    <h1 style="font-family:'Playfair Display',serif;margin-bottom:0.5rem;">Dashboard</h1>
+    <p style="color:var(--gray);margin-bottom:2rem;">Welcome back, <strong id="adminName"></strong></p>
+
+    <div class="stats-grid" id="statsGrid">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h2 style="font-family:'Playfair Display',serif;">Recent Orders</h2>
+        <a href="/admin/orders.html" class="btn btn-dark btn-sm">View All</a>
+      </div>
+      <div id="recentOrdersTable">
+        <div class="loading"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/auth.js"></script>
+<script>
+  requireAdmin();
+  document.getElementById('adminName').textContent = getUser()?.name || 'Admin';
+
+  async function loadStats() {
+    const res = await fetch('/api/admin/stats', { headers: authHeaders() });
+    const data = await res.json();
+
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-card"><div class="stat-value stat-accent">₹${(data.revenue || 0).toLocaleString()}</div><div class="stat-label">Total Revenue</div></div>
+      <div class="stat-card"><div class="stat-value">${data.totalOrders}</div><div class="stat-label">Total Orders</div></div>
+      <div class="stat-card"><div class="stat-value">${data.totalProducts}</div><div class="stat-label">Products</div></div>
+      <div class="stat-card"><div class="stat-value">${data.totalUsers}</div><div class="stat-label">Customers</div></div>
+    `;
+
+    const orders = data.recentOrders;
+    if (!orders.length) {
+      document.getElementById('recentOrdersTable').innerHTML = '<p style="color:var(--gray);padding:1rem;">No orders yet.</p>';
+      return;
+    }
+    document.getElementById('recentOrdersTable').innerHTML = `
+      <table>
+        <thead><tr><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+        <tbody>
+          ${orders.map(o => `
+            <tr>
+              <td>#${o._id.slice(-8).toUpperCase()}</td>
+              <td>${o.user?.name || 'N/A'}</td>
+              <td>₹${o.totalAmount.toLocaleString()}</td>
+              <td><span class="status-badge status-${o.orderStatus}">${o.orderStatus.toUpperCase()}</span></td>
+              <td>${new Date(o.createdAt).toLocaleDateString('en-IN')}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  loadStats();
+</script>
+</body>
+</html>

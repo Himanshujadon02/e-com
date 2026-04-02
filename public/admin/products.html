@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Manage Products — ShopEase Admin</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Shop<span>Ease</span> <span style="font-size:0.7rem;background:var(--accent);padding:2px 8px;border-radius:4px;font-family:'DM Sans',sans-serif;">ADMIN</span></a>
+  <div class="nav-links">
+    <a href="/" style="color:rgba(255,255,255,0.7);text-decoration:none;">← View Store</a>
+    <a href="#" onclick="logout()" style="color:rgba(255,255,255,0.7);text-decoration:none;">Logout</a>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <div class="admin-sidebar">
+    <div class="sidebar-title">Admin Panel</div>
+    <a href="/admin/dashboard.html">📊 Dashboard</a>
+    <a href="/admin/products.html" class="active">📦 Products</a>
+    <a href="/admin/orders.html">🧾 Orders</a>
+    <a href="/admin/users.html">👥 Users</a>
+  </div>
+
+  <div class="admin-content">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2rem;">
+      <h1 style="font-family:'Playfair Display',serif;">Products</h1>
+      <button class="btn btn-primary" onclick="openModal()">+ Add Product</button>
+    </div>
+
+    <div class="table-card">
+      <div id="productsTable"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- PRODUCT MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Add Product</h2>
+    <input type="hidden" id="productId"/>
+    <div class="form-group"><label>Product Name</label><input type="text" id="pName" placeholder="e.g. Wireless Headphones" required/></div>
+    <div class="form-group"><label>Description</label><textarea id="pDesc" rows="3" placeholder="Product description..." style="width:100%;padding:0.7rem;border:1px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;resize:vertical;"></textarea></div>
+    <div class="form-row">
+      <div class="form-group"><label>Price (₹)</label><input type="number" id="pPrice" placeholder="999" min="0" required/></div>
+      <div class="form-group"><label>Original Price (₹)</label><input type="number" id="pOrigPrice" placeholder="1299 (optional)" min="0"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Category</label><input type="text" id="pCategory" placeholder="e.g. Electronics" required/></div>
+      <div class="form-group"><label>Stock</label><input type="number" id="pStock" placeholder="50" min="0" required/></div>
+    </div>
+    <div class="form-group"><label>Image URL</label><input type="text" id="pImage" placeholder="https://example.com/image.jpg"/></div>
+    <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;">
+      <input type="checkbox" id="pFeatured" style="width:auto;"/>
+      <label for="pFeatured" style="margin:0;">Featured product</label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" style="color:var(--primary);border-color:var(--border);" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProduct()">Save Product</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/auth.js"></script>
+<script>
+  requireAdmin();
+  let editingId = null;
+
+  async function loadProducts() {
+    const res = await fetch('/api/products?limit=100');
+    const data = await res.json();
+    const products = data.products;
+    const container = document.getElementById('productsTable');
+
+    if (!products.length) {
+      container.innerHTML = '<p style="color:var(--gray);padding:1rem;">No products yet. Add your first product!</p>';
+      return;
+    }
+
+    container.innerHTML = `<table>
+      <thead><tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+      <tbody>
+        ${products.map(p => `
+          <tr>
+            <td><img src="${p.image}" style="width:48px;height:48px;object-fit:cover;border-radius:6px;" onerror="this.src='https://via.placeholder.com/48?text=P'"/></td>
+            <td><strong>${p.name}</strong></td>
+            <td><span style="background:var(--light);padding:2px 8px;border-radius:4px;font-size:0.8rem;">${p.category}</span></td>
+            <td>₹${p.price.toLocaleString()} ${p.originalPrice ? `<br/><span style="font-size:0.75rem;color:var(--gray);text-decoration:line-through;">₹${p.originalPrice.toLocaleString()}</span>` : ''}</td>
+            <td><span style="color:${p.stock > 0 ? 'var(--success)' : 'var(--accent)'};">${p.stock}</span></td>
+            <td>
+              <div class="action-btns">
+                <button class="btn btn-sm btn-edit" onclick='editProduct(${JSON.stringify(p)})'>✏️ Edit</button>
+                <button class="btn btn-sm btn-delete" onclick="deleteProduct('${p._id}')">🗑️ Delete</button>
+              </div>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+  }
+
+  function openModal(product = null) {
+    editingId = product?._id || null;
+    document.getElementById('modalTitle').textContent = product ? 'Edit Product' : 'Add Product';
+    document.getElementById('pName').value = product?.name || '';
+    document.getElementById('pDesc').value = product?.description || '';
+    document.getElementById('pPrice').value = product?.price || '';
+    document.getElementById('pOrigPrice').value = product?.originalPrice || '';
+    document.getElementById('pCategory').value = product?.category || '';
+    document.getElementById('pStock').value = product?.stock || '';
+    document.getElementById('pImage').value = product?.image || '';
+    document.getElementById('pFeatured').checked = product?.featured || false;
+    document.getElementById('modalOverlay').classList.add('open');
+  }
+
+  function editProduct(p) { openModal(p); }
+  function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); editingId = null; }
+
+  async function saveProduct() {
+    const body = {
+      name: document.getElementById('pName').value,
+      description: document.getElementById('pDesc').value,
+      price: Number(document.getElementById('pPrice').value),
+      originalPrice: Number(document.getElementById('pOrigPrice').value) || undefined,
+      category: document.getElementById('pCategory').value,
+      stock: Number(document.getElementById('pStock').value),
+      image: document.getElementById('pImage').value || undefined,
+      featured: document.getElementById('pFeatured').checked
+    };
+
+    const url = editingId ? `/api/products/${editingId}` : '/api/products';
+    const method = editingId ? 'PUT' : 'POST';
+
+    const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(body) });
+    if (res.ok) {
+      showToast(editingId ? 'Product updated!' : 'Product added!', 'success');
+      closeModal();
+      loadProducts();
+    } else {
+      showToast('Failed to save product.', 'error');
+    }
+  }
+
+  async function deleteProduct(id) {
+    if (!confirm('Delete this product?')) return;
+    const res = await fetch(`/api/products/${id}`, { method: 'DELETE', headers: authHeaders() });
+    if (res.ok) { showToast('Product deleted.', 'success'); loadProducts(); }
+    else showToast('Failed to delete.', 'error');
+  }
+
+  loadProducts();
+</script>
+</body>
+</html>
